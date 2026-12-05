@@ -1,0 +1,39 @@
+name: versioner
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Report release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Report release to versioner
+        continue-on-error: true
+        env:
+          VERSIONER_URL: ${{ vars.VERSIONER_URL }}
+          VERSIONER_TOKEN: ${{ secrets.VERSIONER_TOKEN }}
+          VERSIONER_PACKAGES_TOKEN: ${{ secrets.VERSIONER_PACKAGES_TOKEN }}
+        run: |
+          registry=//git.isntlab.de/TecFriends/versioner/~npm/
+          npmrc=$(mktemp)
+          trap 'rm -f -- "$npmrc"' EXIT
+          printf '@versioner:registry=https:%s\n%s:_authToken=%s\n' "$registry" "$registry" "$VERSIONER_PACKAGES_TOKEN" > "$npmrc"
+          NPM_CONFIG_USERCONFIG="$npmrc" npm install --global --no-audit --no-fund @versioner/cli@0.1.0-alpha.1
+          versioner release --project enable-banking
